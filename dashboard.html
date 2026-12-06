@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoreo del paciente</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --txt:#1d2433; --sub:#647086; --line:#e4e8ef; --track:#edf0f5;
+    --ok:#1f9d6b; --ok-bg:#e6f6ef; --warn:#c98208; --warn-bg:#fdf3e1; --bad:#d64545; --bad-bg:#fdeaea;
+    --blue:#2f6fde; --blue-bg:#e8f0fd; --violet:#7a5af0; --shadow:0 1px 2px rgba(20,30,50,.06),0 4px 16px rgba(20,30,50,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0f1420; --card:#171f2e; --txt:#e8edf6; --sub:#94a0b8; --line:#263147; --track:#222c3f;
+      --ok:#35c98c; --ok-bg:#133227; --warn:#f0b13d; --warn-bg:#352a12; --bad:#f06a6a; --bad-bg:#3a1c1f;
+      --blue:#5f97ff; --blue-bg:#18284a; --violet:#a28bff; --shadow:none; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.4}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 20px 32px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  h1{margin:0;font-size:26px;letter-spacing:-.2px}
+  .sub{color:var(--sub);font-size:14px;margin-top:2px}
+  .vivo{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);background:var(--card);border:1px solid var(--line);padding:7px 13px;border-radius:999px}
+  .punto{width:9px;height:9px;border-radius:50%;background:var(--sub)}
+  .punto.on{background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:lat 2s infinite}
+  @keyframes lat{0%{box-shadow:0 0 0 0 rgba(31,157,107,.5)}70%{box-shadow:0 0 0 8px rgba(31,157,107,0)}100%{box-shadow:0 0 0 0 rgba(31,157,107,0)}}
+  @media (prefers-reduced-motion: reduce){.punto.on{animation:none}}
+
+  /* aviso principal */
+  .estado{display:flex;align-items:center;gap:18px;border-radius:18px;padding:20px 24px;margin-bottom:18px;border:1px solid transparent}
+  .estado .icono{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:28px;font-weight:700;color:#fff}
+  .estado h2{margin:0;font-size:22px}
+  .estado p{margin:3px 0 0;font-size:15px}
+  .e-ok{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)} .e-ok .icono{background:var(--ok)}
+  .e-warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent)} .e-warn .icono{background:var(--warn)}
+  .e-bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 30%,transparent)} .e-bad .icono{background:var(--bad)}
+  .e-off{background:var(--card);border-color:var(--line)} .e-off .icono{background:var(--sub)}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow)}
+  .card h3{margin:0;font-size:14px;font-weight:600;color:var(--sub);display:flex;align-items:center;gap:8px}
+  .card h3 svg{width:18px;height:18px}
+  .big{display:flex;align-items:baseline;gap:6px;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+  .big b{font-size:46px;font-weight:700;line-height:1}
+  .big span{font-size:17px;color:var(--sub)}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;margin-top:6px}
+  .c-ok{background:var(--ok-bg);color:var(--ok)} .c-warn{background:var(--warn-bg);color:var(--warn)}
+  .c-bad{background:var(--bad-bg);color:var(--bad)} .c-blue{background:var(--blue-bg);color:var(--blue)} .c-off{background:var(--track);color:var(--sub)}
+  .regla{margin-top:16px}
+  .barra{position:relative;height:10px;border-radius:6px;background:var(--track);overflow:visible}
+  .normal{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 28%,transparent);border-radius:6px}
+  .marca{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--txt);transform:translateX(-2px);transition:left .6s}
+  .escala{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:6px;font-variant-numeric:tabular-nums}
+  .ayuda{font-size:12.5px;color:var(--sub);margin-top:10px}
+  .hora{font-size:12px;color:var(--sub);margin-top:4px}
+
+  .fila2{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-top:16px}
+  .tabs{display:flex;gap:6px;margin:10px 0 6px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:transparent;color:var(--sub);padding:6px 12px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer}
+  .tab.act{background:var(--txt);color:var(--card);border-color:var(--txt)}
+  .graf{position:relative}
+  .graf svg{display:block;width:100%;height:auto}
+  .tip{position:absolute;pointer-events:none;background:var(--txt);color:var(--card);font-size:12px;padding:5px 8px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-130%);opacity:0;transition:opacity .15s}
+  .leyenda{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:6px;flex-wrap:wrap}
+  .leyenda i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+  .lista{list-style:none;padding:0;margin:10px 0 0}
+  .lista li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .lista li:last-child{border-bottom:none}
+  .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none}
+  .lista b{font-size:14px} .lista small{display:block;color:var(--sub);font-size:12px}
+  .vacio{color:var(--sub);font-size:14px;padding:14px 0}
+  .conteo{font-size:13px;color:var(--sub)}
+  .fila2 > .card:last-child{display:flex;flex-direction:column}
+  .guia{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--sub)}
+  .guia b{color:var(--txt);font-size:13px} .guia p{margin:6px 0 0;display:flex;gap:8px;align-items:flex-start}
+  .guia .dot{margin-top:4px;width:9px;height:9px}
+
+  .resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+  .res b{font-size:15px} .res p{margin:6px 0 0;font-size:14px;color:var(--sub)}
+  .res p strong{color:var(--txt);font-variant-numeric:tabular-nums}
+  footer{color:var(--sub);font-size:12px;text-align:center;margin-top:22px}
+  @media (max-width:900px){.grid,.resumen{grid-template-columns:1fr}.fila2{grid-template-columns:1fr}.big b{font-size:40px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="titulo">Monitoreo del paciente</h1>
+      <div class="sub">Wearable IoT · Equipo 5 · Implementación de internet de las cosas (Gpo 503)</div>
+    </div>
+    <div class="vivo"><span class="punto" id="punto"></span><span id="vivo">Conectando…</span></div>
+  </header>
+
+  <!-- Aviso principal: dice en una frase cómo está el paciente -->
+  <section class="estado e-off" id="estado">
+    <div class="icono" id="eIcono">…</div>
+    <div><h2 id="eTitulo">Esperando datos</h2><p id="eTexto">Cuando el dispositivo envíe lecturas aparecerán aquí.</p></div>
+  </section>
+
+  <!-- Valores actuales -->
+  <div class="grid">
+    <section class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>Pulso</h3>
+      <div class="big"><b id="vP">--</b><span>latidos por minuto</span></div>
+      <span class="chip c-off" id="cP">Sin datos</span>
+      <div class="regla"><div class="barra" id="bP"></div><div class="escala"><span>30</span><span>normal en reposo: 60–100</span><span>180</span></div></div>
+      <div class="hora" id="hP"></div>
+    </section>
+    <section class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>Temperatura de la piel</h3>
+      <div class="big"><b id="vT">--</b><span>°C</span></div>
+      <span class="chip c-off" id="cT">Sin datos</span>
+      <div class="regla"><div class="barra" id="bT"></div><div class="escala"><span>24</span><span>normal en la muñeca: 30–35.5</span><span>40</span></div></div>
+      <div class="hora" id="hT"></div>
+    </section>
+    <section class="card">
+      <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13" cy="4" r="2"/><path d="M7 21l3-6 3 2v5M10 15l1-6 4 3 3 1M9 9l-3 2"/></svg>Movimiento</h3>
+      <div class="big"><b id="vM">--</b><span id="uM"></span></div>
+      <span class="chip c-off" id="cM">Sin datos</span>
+      <div class="regla"><div class="barra" id="bM"></div><div class="escala"><span>quieto</span><span>caminando</span><span>golpe / caída</span></div></div>
+      <div class="hora" id="hM"></div>
+    </section>
+  </div>
+
+  <!-- Tendencia + alertas -->
+  <div class="fila2">
+    <section class="card">
+      <h3>Cómo ha cambiado hoy</h3>
+      <div class="tabs" role="tablist">
+        <button class="tab act" data-v="pulso">Pulso</button>
+        <button class="tab" data-v="temperatura">Temperatura</button>
+        <button class="tab" data-v="movimiento">Movimiento</button>
+      </div>
+      <div class="graf" id="graf"><svg id="svg" viewBox="0 0 640 240"></svg><div class="tip" id="tip"></div></div>
+      <div class="leyenda"><span><i style="background:color-mix(in srgb,var(--ok) 25%,transparent)"></i>Rango normal</span><span id="legLinea"><i style="background:var(--bad)"></i>Lecturas</span><span>Pasa el cursor sobre la línea para ver cada valor</span></div>
+    </section>
+    <section class="card">
+      <h3>Alertas de hoy</h3>
+      <div class="conteo" id="aConteo">—</div>
+      <ul class="lista" id="aLista"></ul>
+      <div class="guia">
+        <b>¿Cómo leer esto?</b>
+        <p><span class="dot" style="background:var(--ok)"></span>Verde: todo normal.</p>
+        <p><span class="dot" style="background:var(--warn)"></span>Amarillo: vigilar, algo está un poco fuera de lo normal.</p>
+        <p><span class="dot" style="background:var(--bad)"></span>Rojo: revisar al paciente ahora.</p>
+        <p>La franja verde en las barras y la gráfica es el rango normal; la rayita marca el valor actual.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Resumen del día en palabras -->
+  <div class="resumen">
+    <section class="card res"><b>Pulso hoy</b><p id="rP">Sin lecturas todavía.</p></section>
+    <section class="card res"><b>Temperatura hoy</b><p id="rT">Sin lecturas todavía.</p></section>
+    <section class="card res"><b>Actividad hoy</b><p id="rM">Sin lecturas todavía.</p></section>
+  </div>
+
+  <footer>Se actualiza solo cada 5 segundos · Prototipo escolar: no sustituye un dispositivo médico.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let D = null, vista = 'pulso';
+
+const PLANO = {
+  ok:   {chip:'c-ok',   color:'--ok'},
+  warn: {chip:'c-warn', color:'--warn'},
+  bad:  {chip:'c-bad',  color:'--bad'},
+  blue: {chip:'c-blue', color:'--blue'},
+};
+
+function hace(seg){
+  if (seg < 60) return `hace ${seg} s`;
+  if (seg < 3600) return `hace ${Math.round(seg/60)} min`;
+  return `hace ${Math.round(seg/3600)} h`;
+}
+const fecha = (f,h) => new Date(`${f}T${h}`);
+
+function barra(id, v, min, max, nMin, nMax){
+  const p = x => Math.max(0, Math.min(100, (x-min)/(max-min)*100));
+  $(id).innerHTML = `<div class="normal" style="left:${p(nMin)}%;width:${p(nMax)-p(nMin)}%"></div>` +
+                    (v===null ? '' : `<div class="marca" style="left:${p(v)}%"></div>`);
+}
+function chip(id, est, txt){ $(id).className = 'chip ' + (est ? PLANO[est].chip : 'c-off'); $(id).textContent = txt; }
+
+function evalPulso(v,L){ if(v===null) return null;
+  if (v < L.pulsoMin) return {e:'bad', t:'Pulso bajo'}; if (v > L.pulsoMax) return {e:'bad', t:'Pulso alto'};
+  if (v < 60 || v > 100) return {e:'warn', t:'Un poco fuera de lo normal'}; return {e:'ok', t:'Normal'}; }
+function evalTemp(v,L){ if(v===null) return null;
+  if (v > L.tempMax) return {e:'bad', t:'Temperatura alta'}; if (v < L.tempMin) return {e:'warn', t:'Baja (¿el sensor no toca la piel?)'};
+  if (v > 35.5) return {e:'warn', t:'Ligeramente elevada'}; return {e:'ok', t:'Normal'}; }
+function evalMov(v,L){ if(v===null) return null;
+  if (v >= L.caida) return {e:'bad', t:'Posible caída'}; if (v < L.reposo) return {e:'ok', t:'En reposo'}; return {e:'blue', t:v < 1 ? 'Movimiento normal' : 'Movimiento intenso'}; }
+
+function pintar(){
+  const d = D, L = d.limites;
+  if (d.paciente) $('titulo').textContent = `Monitoreo de ${d.paciente}`;
+  const ahora = d.ahora ? new Date(d.ahora.replace(' ','T')) : new Date();
+  const hoy = d.ahora ? d.ahora.slice(0,10) : (d.pulso?.fecha || '');
+
+  // --- valores actuales
+  const p = d.pulso?.valor ?? null, t = d.temperatura?.valor ?? null, m = d.movimiento?.valor ?? null;
+  const eP = evalPulso(p,L), eT = evalTemp(t,L), eM = evalMov(m,L);
+  $('vP').textContent = p===null ? '--' : Math.round(p);
+  $('vT').textContent = t===null ? '--' : t.toFixed(1);
+  $('vM').textContent = m===null ? '--' : m >= L.caida ? '¡Golpe fuerte!' : m < L.reposo ? 'Quieto' : 'Activo';
+  $('vM').style.fontSize = '38px'; $('uM').textContent = m===null ? '' : `${m.toFixed(2)} g`;
+  chip('cP', eP?.e, eP ? eP.t : 'Sin datos'); chip('cT', eT?.e, eT ? eT.t : 'Sin datos'); chip('cM', eM?.e, eM ? eM.t : 'Sin datos');
+  barra('bP', p, 30, 180, 60, 100); barra('bT', t, 24, 40, 30, 35.5); barra('bM', m===null?null:Math.min(m,3), 0, 3, 0, L.reposo);
+  for (const [k,o] of [['hP',d.pulso],['hT',d.temperatura],['hM',d.movimiento]])
+    $(k).textContent = o ? `Última lectura ${hace(Math.max(0,Math.round((ahora-fecha(o.fecha,o.hora))/1000)))} (${o.hora.slice(0,5)})` : '';
+
+  // --- dispositivo en línea
+  const ts = [d.pulso,d.temperatura,d.movimiento].filter(Boolean).map(o=>fecha(o.fecha,o.hora));
+  const seg = ts.length ? Math.round((ahora - Math.max(...ts))/1000) : null;
+  const vivo = seg !== null && seg <= 60;
+  $('punto').className = 'punto' + (vivo ? ' on' : '');
+  $('vivo').textContent = seg===null ? 'Sin datos todavía' : vivo ? 'Dispositivo conectado' : `Sin señal ${hace(seg)}`;
+
+  // --- aviso principal
+  const recientes = d.alarmas.ultimas.filter(a => (ahora - fecha(hoy, a.hora))/1000 < 300);
+  let cls='e-ok', ic='✓', tit='Todo en orden', txt='Los signos del paciente están dentro de lo normal.';
+  const malos = [eP,eT,eM].filter(e=>e && e.e==='bad').map(e=>e.t.toLowerCase());
+  const raros = [eP,eT].filter(e=>e && e.e==='warn').map(e=>e.t.toLowerCase());
+  if (!vivo){ cls='e-off'; ic='?'; tit= seg===null ? 'Esperando datos' : 'El dispositivo no está enviando datos';
+    txt = seg===null ? 'Cuando el dispositivo envíe lecturas aparecerán aquí.' : `La última lectura llegó ${hace(seg)}. Revisa que esté encendido y conectado al WiFi.`; }
+  else if (malos.length || recientes.some(a=>a.gravedad==='alta')){ cls='e-bad'; ic='!';
+    tit = 'Atención: ' + (malos[0] || recientes[0].tipo.toLowerCase());
+    const caida = tit.includes('caída');
+    txt = (caida ? 'Confirma que el paciente esté bien.' : 'Revisa al paciente; si sigue así, contacta a su médico.') + (malos.length>1 ? ` También: ${malos.slice(1).join(', ')}.` : ''); }
+  else if (raros.length || recientes.length){ cls='e-warn'; ic='!'; tit='Vigilar'; txt = raros.length ? `Hay un valor un poco fuera de lo normal: ${raros.join(', ')}.` : `Hubo una alerta en los últimos 5 minutos: ${recientes[0].tipo.toLowerCase()}.`; }
+  $('estado').className = 'estado ' + cls; $('eIcono').textContent = ic; $('eTitulo').textContent = tit; $('eTexto').textContent = txt;
+
+  // --- alertas
+  const n = d.alarmas.total;
+  $('aConteo').textContent = n ? `${n} alerta${n>1?'s':''} hoy · se avisó a los acompañantes registrados` : 'Ninguna alerta hoy 👍';
+  const colG = {alta:css('--bad'), media:css('--warn'), baja:css('--blue')};
+  $('aLista').innerHTML = d.alarmas.ultimas.length ? d.alarmas.ultimas.map(a=>
+    `<li><span class="dot" style="background:${colG[a.gravedad]||colG.alta}"></span><div><b>${a.tipo}</b>
+     <small>Gravedad ${a.gravedad} · ${a.hora.slice(0,5)} (${hace(Math.max(0,Math.round((ahora-fecha(hoy,a.hora))/1000)))})</small></div></li>`).join('')
+    : '<li class="vacio">Cuando algo salga de lo normal, aparecerá aquí.</li>';
+
+  // --- resumen en palabras
+  const r = d.resumen;
+  $('rP').innerHTML = r.pulso ? `Promedio de <strong>${Math.round(r.pulso.prom)} BPM</strong>. El más bajo fue <strong>${Math.round(r.pulso.min)}</strong> y el más alto <strong>${Math.round(r.pulso.max)}</strong>. ${r.pulso.n} lecturas.` : 'Sin lecturas todavía.';
+  $('rT').innerHTML = r.temperatura ? `Promedio de <strong>${r.temperatura.prom.toFixed(1)} °C</strong>. Mínima <strong>${r.temperatura.min.toFixed(1)}</strong>, máxima <strong>${r.temperatura.max.toFixed(1)}</strong>. ${r.temperatura.n} lecturas.` : 'Sin lecturas todavía.';
+  if (r.movimiento){
+    const sm = d.serie.movimiento || []; const quieto = sm.filter(x=>x.valor<L.reposo).length;
+    const pct = sm.length ? Math.round(quieto/sm.length*100) : 0;
+    $('rM').innerHTML = `En las últimas lecturas estuvo en reposo <strong>${pct}%</strong> del tiempo. Movimiento más fuerte: <strong>${r.movimiento.max.toFixed(2)} g</strong>.`;
+  } else $('rM').textContent = 'Sin lecturas todavía.';
+
+  grafica();
+}
+
+// ---------- gráfica con rango normal y valores al pasar el cursor ----------
+function grafica(){
+  if (!D) return;
+  const cfg = {
+    pulso:       {datos:D.serie.pulso,       color:'--bad',    nMin:60,  nMax:100,            dec:0, u:'BPM'},
+    temperatura: {datos:D.serie.temperatura, color:'--violet', nMin:30,  nMax:35.5,           dec:1, u:'°C'},
+    movimiento:  {datos:D.serie.movimiento,  color:'--blue',   nMin:0,   nMax:D.limites.reposo, dec:2, u:'g'}
+  }[vista];
+  const svg = $('svg'), W=640, H=240, L=46, R=14, T=14, B=30, col = css(cfg.color);
+  $('legLinea').innerHTML = `<i style="background:${col}"></i>Lecturas`;
+  const ds = cfg.datos || [];
+  if (ds.length < 2){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="${css('--sub')}" font-size="14">Aún no hay suficientes lecturas hoy</text>`; return; }
+  const vals = ds.map(x=>x.valor);
+  let lo = Math.min(...vals, cfg.nMin), hi = Math.max(...vals, cfg.nMax); const pad=(hi-lo)*0.12||1; lo-=pad; hi+=pad; if (vista==='movimiento') lo = Math.max(0, lo);
+  const x = i => L + i*(W-L-R)/(ds.length-1), y = v => T + (hi-v)*(H-T-B)/(hi-lo);
+  let h = `<rect x="${L}" y="${y(cfg.nMax)}" width="${W-L-R}" height="${Math.max(0,y(cfg.nMin)-y(cfg.nMax))}" fill="${css('--ok')}" opacity=".16" rx="4"/>`;
+  for (let k=0;k<=4;k++){ const v=lo+k*(hi-lo)/4;
+    h += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${css('--line')}"/>
+          <text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="${css('--sub')}">${v.toFixed(cfg.dec)}</text>`; }
+  const pts = ds.map((d,i)=>`${x(i).toFixed(1)},${y(d.valor).toFixed(1)}`).join(' ');
+  h += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  ds.forEach((d,i)=>{ const fuera = d.valor<cfg.nMin || d.valor>cfg.nMax;
+    if (fuera && vista!=='movimiento' || (vista==='movimiento' && d.valor>=D.limites.caida)) h += `<circle cx="${x(i)}" cy="${y(d.valor)}" r="4.5" fill="${css('--bad')}" stroke="${css('--card')}" stroke-width="2"/>`; });
+  h += `<circle id="cur" r="5" fill="${col}" stroke="${css('--card')}" stroke-width="2" opacity="0"/>`;
+  h += `<text x="${L}" y="${H-8}" font-size="11" fill="${css('--sub')}">${ds[0].hora.slice(0,5)}</text><text x="${W-R}" y="${H-8}" font-size="11" text-anchor="end" fill="${css('--sub')}">${ds[ds.length-1].hora.slice(0,5)}</text>`;
+  h += `<rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="zona"/>`;
+  svg.innerHTML = h;
+  const zona = $('zona'), tip = $('tip'), cur = svg.querySelector('#cur');
+  zona.onmousemove = ev => {
+    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(ds.length-1, Math.round((sx-L)/((W-L-R)/(ds.length-1)))));
+    cur.setAttribute('cx', x(i)); cur.setAttribute('cy', y(ds[i].valor)); cur.setAttribute('opacity', 1);
+    tip.style.left = (x(i) * r.width / W) + 'px'; tip.style.top = (y(ds[i].valor) * r.height / H) + 'px';
+    tip.textContent = `${ds[i].hora.slice(0,5)} · ${ds[i].valor.toFixed(cfg.dec)} ${cfg.u}`; tip.style.opacity = 1;
+  };
+  zona.onmouseleave = () => { tip.style.opacity = 0; cur.setAttribute('opacity', 0); };
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('act')); b.classList.add('act'); vista = b.dataset.v; grafica();
+});
+
+async function actualizar(){
+  try{
+    const r = await fetch('datos.php?t=' + Date.now());
+    D = await r.json(); pintar();
+  }catch(e){
+    $('estado').className='estado e-off'; $('eIcono').textContent='×';
+    $('eTitulo').textContent='No se pudo leer la base de datos';
+    $('eTexto').textContent='Revisa que Apache y MySQL estén encendidos en XAMPP.';
+    $('punto').className='punto'; $('vivo').textContent='Sin conexión';
+  }
+}
+actualizar(); setInterval(actualizar, 5000);
+</script>
+</body>
+</html>
